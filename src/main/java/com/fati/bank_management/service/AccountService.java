@@ -1,30 +1,42 @@
 package com.fati.bank_management.service;
 
 import com.fati.bank_management.dto.AccountResponse;
+import com.fati.bank_management.dto.AmountRequest;
 import com.fati.bank_management.dto.CreateAccountRequest;
+import com.fati.bank_management.dto.TransactionResponse;
 import com.fati.bank_management.dto.UpdateAccountRequest;
 import com.fati.bank_management.entity.Account;
+import com.fati.bank_management.entity.Transaction;
+import com.fati.bank_management.entity.TransactionType;
 import com.fati.bank_management.entity.User;
 import com.fati.bank_management.exception.AccountNotFoundException;
+import com.fati.bank_management.exception.InsufficientFundsException;
 import com.fati.bank_management.exception.UserNotFoundException;
 import com.fati.bank_management.repository.AccountRepository;
+import com.fati.bank_management.repository.TransactionRepository;
 import com.fati.bank_management.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class AccountService {
 
     private final AccountRepository accountRepository;
     private final UserRepository userRepository;
+    private final TransactionRepository transactionRepository;
     private final SecureRandom random = new SecureRandom();
 
-    public AccountService(AccountRepository accountRepository, UserRepository userRepository) {
+    public AccountService(AccountRepository accountRepository,
+                          UserRepository userRepository,
+                          TransactionRepository transactionRepository) {
         this.accountRepository = accountRepository;
         this.userRepository = userRepository;
+        this.transactionRepository = transactionRepository;
     }
 
     @Transactional
@@ -69,6 +81,46 @@ public class AccountService {
         return toResponse(account);
     }
 
+    @Transactional
+    public TransactionResponse deposit(Long accountId, AmountRequest request) {
+        Account account = accountRepository.findByIdForUpdate(accountId)
+                .orElseThrow(() -> new AccountNotFoundException(accountId));
+
+        BigDecimal amount = request.amount();
+        account.setBalance(account.getBalance().add(amount));
+
+        Transaction saved = recordTransaction(account, TransactionType.DEPOSIT, amount);
+        return toTransactionResponse(saved);
+    }
+
+    @Transactional
+    public TransactionResponse withdraw(Long accountId, AmountRequest request) {
+        Account account = accountRepository.findByIdForUpdate(accountId)
+                .orElseThrow(() -> new AccountNotFoundException(accountId));
+
+        BigDecimal amount = request.amount();
+
+        if (account.getBalance().compareTo(amount) < 0) {
+            throw new InsufficientFundsException();
+        }
+
+        account.setBalance(account.getBalance().subtract(amount));
+
+        Transaction saved = recordTransaction(account, TransactionType.WITHDRAWAL, amount);
+        return toTransactionResponse(saved);
+    }
+
+    private Transaction recordTransaction(Account account, TransactionType type, BigDecimal amount) {
+        Transaction transaction = new Transaction();
+        transaction.setReference("TXN-" + UUID.randomUUID().toString()
+                .replace("-", "").substring(0, 12).toUpperCase());
+        transaction.setType(type);
+        transaction.setAmount(amount);
+        transaction.setBalanceAfter(account.getBalance());
+        transaction.setAccount(account);
+        return transactionRepository.save(transaction);
+    }
+
     private String generateAccountNumber() {
         String number;
         do {
@@ -86,6 +138,18 @@ public class AccountService {
                 account.getBalance(),
                 account.getUser().getId(),
                 account.getCreatedAt()
+        );
+    }
+
+    private TransactionResponse toTransactionResponse(Transaction transaction) {
+        return new TransactionResponse(
+                transaction.getId(),
+                transaction.getReference(),
+                transaction.getType(),
+                transaction.getAmount(),
+                transaction.getBalanceAfter(),
+                transaction.getAccount().getId(),
+                transaction.getCreatedAt()
         );
     }
 }

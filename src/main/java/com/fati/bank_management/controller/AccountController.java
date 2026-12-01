@@ -1,7 +1,9 @@
 package com.fati.bank_management.controller;
 
 import com.fati.bank_management.dto.AccountResponse;
+import com.fati.bank_management.dto.AmountRequest;
 import com.fati.bank_management.dto.CreateAccountRequest;
+import com.fati.bank_management.dto.TransactionResponse;
 import com.fati.bank_management.dto.UpdateAccountRequest;
 import com.fati.bank_management.service.AccountService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -59,5 +61,25 @@ public class AccountController {
     public AccountResponse updateAccount(@PathVariable Long id,
                                          @Valid @RequestBody UpdateAccountRequest request) {
         return accountService.updateAccount(id, request);
+    }
+
+    @PostMapping("/{id}/deposit")
+    @Operation(summary = "Deposit money into an account")
+    @ApiResponse(responseCode = "200", description = "Deposit successful")
+    @ApiResponse(responseCode = "400", description = "Invalid amount")
+    @ApiResponse(responseCode = "404", description = "Account not found")
+    public TransactionResponse deposit(@PathVariable Long id,
+                                       @Valid @RequestBody AmountRequest request) {
+        return accountService.deposit(id, request);
+    }
+
+    @PostMapping("/{id}/withdraw")
+    @Operation(summary = "Withdraw money from an account")
+    @ApiResponse(responseCode = "200", description = "Withdrawal successful")
+    @ApiResponse(responseCode = "400", description = "Invalid amount or insufficient funds")
+    @ApiResponse(responseCode = "404", description = "Account not found")
+    public TransactionResponse withdraw(@PathVariable Long id,
+                                        @Valid @RequestBody AmountRequest request) {
+        return accountService.withdraw(id, request);
     }
 }
