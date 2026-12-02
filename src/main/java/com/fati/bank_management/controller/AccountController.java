@@ -63,6 +63,14 @@ public class AccountController {
         return accountService.updateAccount(id, request);
     }
 
+    @GetMapping("/{id}/transactions")
+    @Operation(summary = "List an account's transactions, newest first")
+    @ApiResponse(responseCode = "200", description = "Transactions returned")
+    @ApiResponse(responseCode = "404", description = "Account not found")
+    public List<TransactionResponse> getTransactions(@PathVariable Long id) {
+        return accountService.getTransactions(id);
+    }
+
     @PostMapping("/{id}/deposit")
     @Operation(summary = "Deposit money into an account")
     @ApiResponse(responseCode = "200", description = "Deposit successful")

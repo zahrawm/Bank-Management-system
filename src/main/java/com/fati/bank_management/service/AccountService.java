@@ -81,6 +81,16 @@ public class AccountService {
         return toResponse(account);
     }
 
+    @Transactional(readOnly = true)
+    public List<TransactionResponse> getTransactions(Long accountId) {
+        if (!accountRepository.existsById(accountId)) {
+            throw new AccountNotFoundException(accountId);
+        }
+        return transactionRepository.findByAccountIdOrderByCreatedAtDesc(accountId).stream()
+                .map(this::toTransactionResponse)
+                .toList();
+    }
+
     @Transactional
     public TransactionResponse deposit(Long accountId, AmountRequest request) {
         Account account = accountRepository.findByIdForUpdate(accountId)
