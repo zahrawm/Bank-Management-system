@@ -8,6 +8,7 @@ import com.fati.bank_management.entity.User;
 import com.fati.bank_management.exception.EmailAlreadyExistsException;
 import com.fati.bank_management.exception.UserNotFoundException;
 import com.fati.bank_management.repository.UserRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,9 +18,11 @@ import java.util.List;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public UserService(UserRepository userRepository) {
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Transactional
@@ -33,6 +36,7 @@ public class UserService {
         User user = new User();
         user.setFullName(request.fullName().trim());
         user.setEmail(email);
+        user.setPasswordHash(passwordEncoder.encode(request.password()));
 
         User saved = userRepository.save(user);
         return toResponse(saved);
