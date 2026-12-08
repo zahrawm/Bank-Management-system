@@ -40,9 +40,9 @@ public class AccountService {
     }
 
     @Transactional
-    public AccountResponse createAccount(CreateAccountRequest request) {
-        User owner = userRepository.findById(request.userId())
-                .orElseThrow(() -> new UserNotFoundException(request.userId()));
+    public AccountResponse createAccount(Long currentUserId, CreateAccountRequest request) {
+        User owner = userRepository.findById(currentUserId)
+                .orElseThrow(() -> new UserNotFoundException(currentUserId));
 
         Account account = new Account();
         account.setUser(owner);
@@ -55,25 +55,22 @@ public class AccountService {
     }
 
     @Transactional(readOnly = true)
-    public AccountResponse getAccount(Long id) {
-        Account account = accountRepository.findById(id)
+    public AccountResponse getAccount(Long id, Long currentUserId) {
+        Account account = accountRepository.findByIdAndUserId(id, currentUserId)
                 .orElseThrow(() -> new AccountNotFoundException(id));
         return toResponse(account);
     }
 
     @Transactional(readOnly = true)
-    public List<AccountResponse> getAccountsByUser(Long userId) {
-        if (!userRepository.existsById(userId)) {
-            throw new UserNotFoundException(userId);
-        }
-        return accountRepository.findByUserId(userId).stream()
+    public List<AccountResponse> getMyAccounts(Long currentUserId) {
+        return accountRepository.findByUserId(currentUserId).stream()
                 .map(this::toResponse)
                 .toList();
     }
 
     @Transactional
-    public AccountResponse updateAccount(Long id, UpdateAccountRequest request) {
-        Account account = accountRepository.findById(id)
+    public AccountResponse updateAccount(Long id, Long currentUserId, UpdateAccountRequest request) {
+        Account account = accountRepository.findByIdAndUserId(id, currentUserId)
                 .orElseThrow(() -> new AccountNotFoundException(id));
 
         account.setAccountName(request.accountName().trim());
@@ -82,8 +79,8 @@ public class AccountService {
     }
 
     @Transactional(readOnly = true)
-    public List<TransactionResponse> getTransactions(Long accountId) {
-        if (!accountRepository.existsById(accountId)) {
+    public List<TransactionResponse> getTransactions(Long accountId, Long currentUserId) {
+        if (!accountRepository.existsByIdAndUserId(accountId, currentUserId)) {
             throw new AccountNotFoundException(accountId);
         }
         return transactionRepository.findByAccountIdOrderByCreatedAtDesc(accountId).stream()
@@ -92,8 +89,8 @@ public class AccountService {
     }
 
     @Transactional
-    public TransactionResponse deposit(Long accountId, AmountRequest request) {
-        Account account = accountRepository.findByIdForUpdate(accountId)
+    public TransactionResponse deposit(Long accountId, Long currentUserId, AmountRequest request) {
+        Account account = accountRepository.findByIdAndUserIdForUpdate(accountId, currentUserId)
                 .orElseThrow(() -> new AccountNotFoundException(accountId));
 
         BigDecimal amount = request.amount();
@@ -104,8 +101,8 @@ public class AccountService {
     }
 
     @Transactional
-    public TransactionResponse withdraw(Long accountId, AmountRequest request) {
-        Account account = accountRepository.findByIdForUpdate(accountId)
+    public TransactionResponse withdraw(Long accountId, Long currentUserId, AmountRequest request) {
+        Account account = accountRepository.findByIdAndUserIdForUpdate(accountId, currentUserId)
                 .orElseThrow(() -> new AccountNotFoundException(accountId));
 
         BigDecimal amount = request.amount();

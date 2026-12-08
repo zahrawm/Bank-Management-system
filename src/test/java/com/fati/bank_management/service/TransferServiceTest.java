@@ -61,7 +61,7 @@ class TransferServiceTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         TransferResponse response = transferService.transfer(
-                new TransferRequest(1L, 2L, new BigDecimal("100.00")));
+                Long.valueOf(jwt.getSubject()), new TransferRequest(1L, 2L, new BigDecimal("100.00")));
 
         assertEquals(new BigDecimal("400.00"), from.getBalance());
         assertEquals(new BigDecimal("150.00"), to.getBalance());
@@ -91,7 +91,7 @@ class TransferServiceTest {
         when(transactionRepository.save(any(Transaction.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        transferService.transfer(new TransferRequest(2L, 1L, new BigDecimal("100.00")));
+        transferService.transfer(Long.valueOf(jwt.getSubject()), new TransferRequest(2L, 1L, new BigDecimal("100.00")));
 
         assertEquals(new BigDecimal("400.00"), highId.getBalance());
         assertEquals(new BigDecimal("150.00"), lowId.getBalance());
@@ -100,7 +100,7 @@ class TransferServiceTest {
     @Test
     void transfer_throwsInvalidTransfer_whenSameAccount() {
         assertThrows(InvalidTransferException.class,
-                () -> transferService.transfer(new TransferRequest(1L, 1L, new BigDecimal("10.00"))));
+                () -> transferService.transfer(Long.valueOf(jwt.getSubject()), new TransferRequest(1L, 1L, new BigDecimal("10.00"))));
 
         verifyNoInteractions(accountRepository, transactionRepository);
     }
@@ -114,7 +114,7 @@ class TransferServiceTest {
         when(accountRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(to));
 
         assertThrows(InsufficientFundsException.class,
-                () -> transferService.transfer(new TransferRequest(1L, 2L, new BigDecimal("500.00"))));
+                () -> transferService.transfer(Long.valueOf(jwt.getSubject()), new TransferRequest(1L, 2L, new BigDecimal("500.00"))));
 
         assertEquals(new BigDecimal("100.00"), from.getBalance());
         assertEquals(new BigDecimal("50.00"), to.getBalance());
@@ -129,7 +129,7 @@ class TransferServiceTest {
         when(accountRepository.findByIdForUpdate(9999L)).thenReturn(Optional.empty());
 
         assertThrows(AccountNotFoundException.class,
-                () -> transferService.transfer(new TransferRequest(1L, 9999L, new BigDecimal("10.00"))));
+                () -> transferService.transfer(Long.valueOf(jwt.getSubject()), new TransferRequest(1L, 9999L, new BigDecimal("10.00"))));
 
         assertEquals(new BigDecimal("500.00"), from.getBalance());
         verify(transactionRepository, never()).save(any(Transaction.class));

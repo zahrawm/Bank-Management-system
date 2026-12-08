@@ -11,13 +11,13 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/users")
-@Tag(name = "Users", description = "Create and view bank users")
+@Tag(name = "Users", description = "Sign up and manage your own profile")
 public class UserController {
 
     private final UserService userService;
@@ -26,8 +26,12 @@ public class UserController {
         this.userService = userService;
     }
 
+    private Long currentUserId(Jwt jwt) {
+        return Long.valueOf(jwt.getSubject());
+    }
+
     @PostMapping
-    @Operation(summary = "Create a new user")
+    @Operation(summary = "Sign up (open to everyone)")
     @ApiResponse(responseCode = "201", description = "User created")
     @ApiResponse(responseCode = "400", description = "Invalid request data")
     @ApiResponse(responseCode = "409", description = "Email already in use")
@@ -36,39 +40,25 @@ public class UserController {
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
-    @GetMapping("/{id}")
-    @Operation(summary = "Get one user by id")
-    @ApiResponse(responseCode = "200", description = "User found")
-    @ApiResponse(responseCode = "404", description = "User not found")
-    public UserResponse getUser(@PathVariable Long id) {
-        return userService.getUser(id);
+    @GetMapping("/me")
+    @Operation(summary = "Get my profile")
+    public UserResponse getMe(@AuthenticationPrincipal Jwt jwt) {
+        return userService.getUser(currentUserId(jwt));
     }
 
-    @GetMapping
-    @Operation(summary = "List all users")
-    public List<UserResponse> getAllUsers() {
-        return userService.getAllUsers();
-    }
-
-    @PutMapping("/{id}")
-    @Operation(summary = "Replace a user's details")
-    @ApiResponse(responseCode = "200", description = "User updated")
-    @ApiResponse(responseCode = "400", description = "Invalid request data")
-    @ApiResponse(responseCode = "404", description = "User not found")
+    @PutMapping("/me")
+    @Operation(summary = "Replace my name and email")
     @ApiResponse(responseCode = "409", description = "Email already in use")
-    public UserResponse updateUser(@PathVariable Long id,
-                                   @Valid @RequestBody UpdateUserRequest request) {
-        return userService.updateUser(id, request);
+    public UserResponse updateMe(@AuthenticationPrincipal Jwt jwt,
+                                 @Valid @RequestBody UpdateUserRequest request) {
+        return userService.updateUser(currentUserId(jwt), request);
     }
 
-    @PatchMapping("/{id}")
-    @Operation(summary = "Change only the fields you send")
-    @ApiResponse(responseCode = "200", description = "User updated")
-    @ApiResponse(responseCode = "400", description = "Invalid request data")
-    @ApiResponse(responseCode = "404", description = "User not found")
+    @PatchMapping("/me")
+    @Operation(summary = "Change only the fields I send")
     @ApiResponse(responseCode = "409", description = "Email already in use")
-    public UserResponse patchUser(@PathVariable Long id,
-                                  @Valid @RequestBody PatchUserRequest request) {
-        return userService.patchUser(id, request);
+    public UserResponse patchMe(@AuthenticationPrincipal Jwt jwt,
+                                @Valid @RequestBody PatchUserRequest request) {
+        return userService.patchUser(currentUserId(jwt), request);
     }
 }
