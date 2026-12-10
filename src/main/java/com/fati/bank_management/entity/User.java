@@ -19,6 +19,17 @@ public class User {
 
     @Column(nullable = false)
     private String passwordHash;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, columnDefinition = "varchar(20) default 'CUSTOMER'")
+    private Role role = Role.CUSTOMER;
+
+    public Role getRole() {
+        return role;
+    }
+
+    public void setRole(Role role) {
+        this.role = role;
+    }
 
     private LocalDateTime createdAt;
 

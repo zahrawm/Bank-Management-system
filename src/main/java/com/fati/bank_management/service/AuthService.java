@@ -54,6 +54,7 @@ public class AuthService {
                 .expiresAt(now.plus(expiryMinutes, ChronoUnit.MINUTES))
                 .subject(user.getId().toString())
                 .claim("email", user.getEmail())
+                .claim("role", user.getRole().name())
                 .build();
 
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
