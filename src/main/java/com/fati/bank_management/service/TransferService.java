@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -29,7 +30,7 @@ public class TransferService {
     }
 
     @Transactional
-    public TransferResponse transfer(Long aLong, TransferRequest request) {
+    public TransferResponse transfer(Long currentUserId, TransferRequest request) {
         Long fromId = request.fromAccountId();
         Long toId = request.toAccountId();
         BigDecimal amount = request.amount();
@@ -42,10 +43,8 @@ public class TransferService {
         Long firstId = Math.min(fromId, toId);
         Long secondId = Math.max(fromId, toId);
 
-        Account first = accountRepository.findByIdForUpdate(firstId)
-                .orElseThrow(() -> new AccountNotFoundException(firstId));
-        Account second = accountRepository.findByIdForUpdate(secondId)
-                .orElseThrow(() -> new AccountNotFoundException(secondId));
+        Account first = lockAccount(firstId, fromId, currentUserId);
+        Account second = lockAccount(secondId, fromId, currentUserId);
 
         Account from = fromId.equals(firstId) ? first : second;
         Account to = fromId.equals(firstId) ? second : first;
@@ -69,6 +68,14 @@ public class TransferService {
                 from.getBalance(),
                 out.getCreatedAt()
         );
+    }
+
+    // The sender's account must belong to the caller. The receiver's account can be anyone's.
+    private Account lockAccount(Long id, Long senderId, Long currentUserId) {
+        Optional<Account> account = id.equals(senderId)
+                ? accountRepository.findByIdAndUserIdForUpdate(id, currentUserId)
+                : accountRepository.findByIdForUpdate(id);
+        return account.orElseThrow(() -> new AccountNotFoundException(id));
     }
 
     private Transaction recordTransaction(String reference, Account account,

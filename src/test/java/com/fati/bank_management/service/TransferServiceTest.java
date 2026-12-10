@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -33,6 +34,9 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class TransferServiceTest {
+
+    private static final Long CALLER_ID = 10L;
+    private static final Long OTHER_USER_ID = 20L;
 
     @Mock
     private AccountRepository accountRepository;
@@ -55,13 +59,13 @@ class TransferServiceTest {
         Account from = account(1L, "500.00");
         Account to = account(2L, "50.00");
 
-        when(accountRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(from));
+        when(accountRepository.findByIdAndUserIdForUpdate(1L, CALLER_ID)).thenReturn(Optional.of(from));
         when(accountRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(to));
         when(transactionRepository.save(any(Transaction.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         TransferResponse response = transferService.transfer(
-                Long.valueOf(jwt.getSubject()), new TransferRequest(1L, 2L, new BigDecimal("100.00")));
+                CALLER_ID, new TransferRequest(1L, 2L, new BigDecimal("100.00")));
 
         assertEquals(new BigDecimal("400.00"), from.getBalance());
         assertEquals(new BigDecimal("150.00"), to.getBalance());
@@ -83,24 +87,24 @@ class TransferServiceTest {
 
     @Test
     void transfer_movesMoneyTheRightWay_whenSenderHasTheHigherId() {
-        Account lowId = account(1L, "50.00");
-        Account highId = account(2L, "500.00");
+        Account receiver = account(1L, "50.00");
+        Account sender = account(2L, "500.00");
 
-        when(accountRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(lowId));
-        when(accountRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(highId));
+        when(accountRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(receiver));
+        when(accountRepository.findByIdAndUserIdForUpdate(2L, CALLER_ID)).thenReturn(Optional.of(sender));
         when(transactionRepository.save(any(Transaction.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        transferService.transfer(Long.valueOf(jwt.getSubject()), new TransferRequest(2L, 1L, new BigDecimal("100.00")));
+        transferService.transfer(CALLER_ID, new TransferRequest(2L, 1L, new BigDecimal("100.00")));
 
-        assertEquals(new BigDecimal("400.00"), highId.getBalance());
-        assertEquals(new BigDecimal("150.00"), lowId.getBalance());
+        assertEquals(new BigDecimal("400.00"), sender.getBalance());
+        assertEquals(new BigDecimal("150.00"), receiver.getBalance());
     }
 
     @Test
     void transfer_throwsInvalidTransfer_whenSameAccount() {
         assertThrows(InvalidTransferException.class,
-                () -> transferService.transfer(Long.valueOf(jwt.getSubject()), new TransferRequest(1L, 1L, new BigDecimal("10.00"))));
+                () -> transferService.transfer(CALLER_ID, new TransferRequest(1L, 1L, new BigDecimal("10.00"))));
 
         verifyNoInteractions(accountRepository, transactionRepository);
     }
@@ -110,11 +114,11 @@ class TransferServiceTest {
         Account from = account(1L, "100.00");
         Account to = account(2L, "50.00");
 
-        when(accountRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(from));
+        when(accountRepository.findByIdAndUserIdForUpdate(1L, CALLER_ID)).thenReturn(Optional.of(from));
         when(accountRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(to));
 
         assertThrows(InsufficientFundsException.class,
-                () -> transferService.transfer(Long.valueOf(jwt.getSubject()), new TransferRequest(1L, 2L, new BigDecimal("500.00"))));
+                () -> transferService.transfer(CALLER_ID, new TransferRequest(1L, 2L, new BigDecimal("500.00"))));
 
         assertEquals(new BigDecimal("100.00"), from.getBalance());
         assertEquals(new BigDecimal("50.00"), to.getBalance());
@@ -125,13 +129,27 @@ class TransferServiceTest {
     void transfer_throwsAccountNotFound_whenDestinationDoesNotExist() {
         Account from = account(1L, "500.00");
 
-        when(accountRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(from));
+        when(accountRepository.findByIdAndUserIdForUpdate(1L, CALLER_ID)).thenReturn(Optional.of(from));
         when(accountRepository.findByIdForUpdate(9999L)).thenReturn(Optional.empty());
 
         assertThrows(AccountNotFoundException.class,
-                () -> transferService.transfer(Long.valueOf(jwt.getSubject()), new TransferRequest(1L, 9999L, new BigDecimal("10.00"))));
+                () -> transferService.transfer(CALLER_ID, new TransferRequest(1L, 9999L, new BigDecimal("10.00"))));
 
         assertEquals(new BigDecimal("500.00"), from.getBalance());
+        verify(transactionRepository, never()).save(any(Transaction.class));
+    }
+
+    @Test
+    void transfer_throwsAccountNotFound_whenSenderAccountBelongsToSomeoneElse() {
+        // The caller (user 20) tries to send money out of account 1, which is not theirs
+        when(accountRepository.findByIdAndUserIdForUpdate(1L, OTHER_USER_ID))
+                .thenReturn(Optional.empty());
+
+        assertThrows(AccountNotFoundException.class,
+                () -> transferService.transfer(OTHER_USER_ID, new TransferRequest(1L, 2L, new BigDecimal("10.00"))));
+
+        // The sender must never be looked up without the owner check
+        verify(accountRepository, never()).findByIdForUpdate(anyLong());
         verify(transactionRepository, never()).save(any(Transaction.class));
     }
 }
