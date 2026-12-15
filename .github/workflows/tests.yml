@@ -35,4 +35,6 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
+          cache-dependency-path: account-service/pom.xml
       - run: ./mvnw -B test
+        working-directory: account-service
