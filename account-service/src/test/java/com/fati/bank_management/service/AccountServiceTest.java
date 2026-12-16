@@ -8,12 +8,10 @@ import com.fati.bank_management.entity.Account;
 import com.fati.bank_management.entity.AccountType;
 import com.fati.bank_management.entity.Transaction;
 import com.fati.bank_management.entity.TransactionType;
-import com.fati.bank_management.entity.User;
 import com.fati.bank_management.exception.AccountNotFoundException;
 import com.fati.bank_management.exception.InsufficientFundsException;
 import com.fati.bank_management.repository.AccountRepository;
 import com.fati.bank_management.repository.TransactionRepository;
-import com.fati.bank_management.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -42,9 +40,6 @@ class AccountServiceTest {
     private AccountRepository accountRepository;
 
     @Mock
-    private UserRepository userRepository;
-
-    @Mock
     private TransactionRepository transactionRepository;
 
     @InjectMocks
@@ -59,10 +54,6 @@ class AccountServiceTest {
 
     @Test
     void createAccount_setsTheLoggedInUserAsOwner() {
-        User owner = new User();
-        owner.setId(OWNER_ID);
-
-        when(userRepository.findById(OWNER_ID)).thenReturn(Optional.of(owner));
         when(accountRepository.existsByAccountNumber(anyString())).thenReturn(false);
         when(accountRepository.save(any(Account.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));

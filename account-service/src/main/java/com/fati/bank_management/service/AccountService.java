@@ -8,13 +8,10 @@ import com.fati.bank_management.dto.UpdateAccountRequest;
 import com.fati.bank_management.entity.Account;
 import com.fati.bank_management.entity.Transaction;
 import com.fati.bank_management.entity.TransactionType;
-import com.fati.bank_management.entity.User;
 import com.fati.bank_management.exception.AccountNotFoundException;
 import com.fati.bank_management.exception.InsufficientFundsException;
-import com.fati.bank_management.exception.UserNotFoundException;
 import com.fati.bank_management.repository.AccountRepository;
 import com.fati.bank_management.repository.TransactionRepository;
-import com.fati.bank_management.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,25 +24,19 @@ import java.util.UUID;
 public class AccountService {
 
     private final AccountRepository accountRepository;
-    private final UserRepository userRepository;
     private final TransactionRepository transactionRepository;
     private final SecureRandom random = new SecureRandom();
 
     public AccountService(AccountRepository accountRepository,
-                          UserRepository userRepository,
                           TransactionRepository transactionRepository) {
         this.accountRepository = accountRepository;
-        this.userRepository = userRepository;
         this.transactionRepository = transactionRepository;
     }
 
     @Transactional
     public AccountResponse createAccount(Long currentUserId, CreateAccountRequest request) {
-        User owner = userRepository.findById(currentUserId)
-                .orElseThrow(() -> new UserNotFoundException(currentUserId));
-
         Account account = new Account();
-        account.setUser(owner);
+        account.setUserId(currentUserId);
         account.setAccountName(request.accountName().trim());
         account.setAccountType(request.accountType());
         account.setAccountNumber(generateAccountNumber());
@@ -143,7 +134,7 @@ public class AccountService {
                 account.getAccountName(),
                 account.getAccountType(),
                 account.getBalance(),
-                account.getUser().getId(),
+                account.getUserId(),
                 account.getCreatedAt()
         );
     }
