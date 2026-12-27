@@ -37,7 +37,7 @@ services:
       SPRING_DATASOURCE_USERNAME: ${DB_USERNAME}
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
       APP_JWT_SECRET: ${JWT_SECRET}
-      APP_JWT_EXPIRY_MINUTES: "60"
+      APP_JWT_EXPIRY_MINUTES: "15"
     ports:
       - "8081:8081"
 
@@ -53,6 +53,17 @@ services:
       APP_JWT_SECRET: ${JWT_SECRET}
     ports:
       - "8080:8080"
+
+  api-gateway:
+    build: ./api-gateway
+    depends_on:
+      - auth-service
+      - account-service
+    environment:
+      AUTH_SERVICE_URL: http://auth-service:8081
+      ACCOUNT_SERVICE_URL: http://account-service:8080
+    ports:
+      - "8082:8082"
 
 volumes:
   account-data:
