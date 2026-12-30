@@ -33,6 +33,8 @@ services:
       auth-db:
         condition: service_healthy
     environment:
+      SPRING_APPLICATION_NAME: auth-service
+      EUREKA_URL: http://host.docker.internal:8761/eureka
       SPRING_DATASOURCE_URL: jdbc:postgresql://auth-db:5432/authdb
       SPRING_DATASOURCE_USERNAME: ${DB_USERNAME}
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
@@ -47,6 +49,8 @@ services:
       account-db:
         condition: service_healthy
     environment:
+      SPRING_APPLICATION_NAME: account-service
+      EUREKA_URL: http://host.docker.internal:8761/eureka
       SPRING_DATASOURCE_URL: jdbc:postgresql://account-db:5432/bankdb
       SPRING_DATASOURCE_USERNAME: ${DB_USERNAME}
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
