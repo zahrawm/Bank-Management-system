@@ -1,4 +1,9 @@
 services:
+  eureka-server:
+    build: ./eureka-server
+    ports:
+      - "8761:8761"
+
   account-db:
     image: postgres:16
     environment:
@@ -34,7 +39,7 @@ services:
         condition: service_healthy
     environment:
       SPRING_APPLICATION_NAME: auth-service
-      EUREKA_URL: http://host.docker.internal:8761/eureka
+      EUREKA_URL: http://eureka-server:8761/eureka
       SPRING_DATASOURCE_URL: jdbc:postgresql://auth-db:5432/authdb
       SPRING_DATASOURCE_USERNAME: ${DB_USERNAME}
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
@@ -50,7 +55,7 @@ services:
         condition: service_healthy
     environment:
       SPRING_APPLICATION_NAME: account-service
-      EUREKA_URL: http://host.docker.internal:8761/eureka
+      EUREKA_URL: http://eureka-server:8761/eureka
       SPRING_DATASOURCE_URL: jdbc:postgresql://account-db:5432/bankdb
       SPRING_DATASOURCE_USERNAME: ${DB_USERNAME}
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
@@ -64,8 +69,9 @@ services:
       - auth-service
       - account-service
     environment:
-      AUTH_SERVICE_URL: http://auth-service:8081
-      ACCOUNT_SERVICE_URL: http://account-service:8080
+      AUTH_SERVICE_URL: lb://auth-service
+      ACCOUNT_SERVICE_URL: lb://account-service
+      EUREKA_URL: http://eureka-server:8761/eureka
     ports:
       - "8082:8082"
 
